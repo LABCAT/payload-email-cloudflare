@@ -1,0 +1,27 @@
+name: Publish
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+  id-token: write # npm trusted publishing (OIDC); no stored token
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - run: npm install -g npm@^11.5.1
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Check tag matches version
+        run: test "v$(node -p "require('./package.json').version")" = "${{ github.event.release.tag_name }}"
+      - name: Publish
+        run: |
+          v=$(node -p "require('./package.json').version")
+          case "$v" in *-*) tag="--tag beta";; *) tag="";; esac
+          npm publish --access public $tag
